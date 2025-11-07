@@ -1,0 +1,136 @@
+<body style="background: white"></body>
+<script src="https://unpkg.com/tone"></script>
+<script src="https://algorithmicmusic.online/js/libs/nn.min.js"></script>
+<script>
+/* global Tone, nn, viz */
+
+Tone.getContext().lookAhead = 0.01 // adjust latency
+
+const synth = new Tone.PolySynth({
+  volume: -10
+}).toDestination()
+
+const revb = new Tone.Reverb({
+  wet: 0.2
+})
+const dist = new Tone.Distortion({
+  distortion: 20,
+  wet: 1
+})
+
+const path = 'https://tonejs.github.io/audio/drum-samples/Kit8/'
+const drumset = new Tone.Players({
+  kick: path + 'kick.mp3',
+  snare: path + 'snare.mp3',
+  hihat: path + 'hihat.mp3',
+  tom1: path + 'tom1.mp3',
+  tom2: path + 'tom2.mp3',
+  tom3: path + 'tom3.mp3'
+})
+
+drumset.chain(dist, revb, Tone.Destination)
+
+function playDrum (e) {
+  // change body's background color randomly
+  nn.get('body').css('background', nn.randomColor())
+  // play specific sample from the drumset
+  if (e.key === 'q') drumset.player('kick').start()
+  if (e.key === 'w') drumset.player('snare').start()
+  if (e.key === 'e') drumset.player('hihat').start()
+  if (e.key === '1') drumset.player('tom1').start()
+  if (e.key === '2') drumset.player('tom2').start()
+  if (e.key === '3') drumset.player('tom3').start()
+}
+
+
+function updateBall (ball) {
+  // choose the next position of the ball
+  // by adding it's velocity to the current position
+  let x = ball.x + ball.data.vx
+  let y = ball.y + ball.data.vy
+
+  // if the ball hits the right side of the screen
+  if (x >= nn.width - ball.width) {
+    x = nn.width - ball.width
+    ball.data.vx = -ball.data.vx
+    synth.triggerAttackRelease(ball.data.note, ball.data.dur)
+    ball.css('background', nn.randomColor())
+  } else if (x <= 0) { // if the ball hits left side of screen
+    x = 0
+    ball.data.vx = -ball.data.vx
+    synth.triggerAttackRelease(ball.data.note, ball.data.dur)
+    ball.css('background', nn.randomColor())
+  }
+
+  // if ball hits the bottom of the screen
+  if (y >= nn.height - ball.height) {
+    y = nn.height - ball.height
+    ball.data.vy = -ball.data.vy
+    synth.triggerAttackRelease(ball.data.note, ball.data.dur)
+    ball.css('background', nn.randomColor())
+  } else if (y <= 0) { // if ball hits the top of the screen
+    y = 0
+    ball.data.vy = -ball.data.vy
+    synth.triggerAttackRelease(ball.data.note, ball.data.dur)
+    ball.css('background', nn.randomColor())
+  }
+
+  // update the ball's position with new x,y coordinates
+  ball.position(x, y)
+}
+
+function createBall () {
+  if (nn.mouseX == 0 && nn.mouseY === 0) return
+
+  // choose a random length and octave
+  const i = nn.randomInt(3)
+  const lengths = [1, 2, 4, 8]
+  const octaves = [2, 3, 4, 5]
+  const len = lengths[i]
+  const oct = octaves[i]
+
+  // create a round "ball" at the mouse position
+  const ball = nn.create('div')
+    .set('class', 'ball')
+    .css({
+      width: 100 / len,
+      height: 100 / len,
+      background: 'red',
+      borderRadius: '50%'
+    })
+    .position(nn.mouseX, nn.mouseY)
+    .addTo('body')
+
+  // give the ball an x and y velocity
+  ball.data.vx = 2
+  ball.data.vy = 2
+
+  // create a C Major scale to derive a chord from
+  const scale = nn.createScale('C', 'major')
+  const chord = nn.createChord(scale, 'eleventh')
+  // chooose a random note from the chord to assign to the ball
+  const next = nn.getAll('.ball').length % chord.length
+  const note = chord[next]
+  ball.data.note = note + oct
+  ball.data.dur = len + 'n'
+}
+
+function animate () {
+  requestAnimationFrame(animate)
+  nn.getAll('.ball').forEach(updateBall)
+}
+
+nn.on('load', animate)
+nn.on('click', createBall)
+nn.on('keydown', playDrum)
+  
+//Additions
+
+const line1 = nn.create('div').css({
+  position: 'absolute', left: '50%', top: 0, width: '2px', height: '100vh', background: '#000'
+}).addTo('body');
+const line2 = nn.create('div').css({
+  position: 'absolute', top: '50%', left: 0, width: '100vw', height: '2px', background: '#000'
+}).addTo('body');
+
+</script>
